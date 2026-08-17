@@ -1,0 +1,33 @@
+# .NET
+bin/
+obj/
+*.user
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+
+# Playwright
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# Simulador (SQLite local)
+simulator-data/
+*.db
+
+# Entorno
+.env
+frontend/vsafe-monitor-web/.env.local
+
+# IDE / OS
+.vs/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Claude Code (config local, especifica de la maquina)
+.claude/settings.local.json

@@ -1,0 +1,49 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: #f4f6f8;
+  --foreground: #101828;
+  --surface: #ffffff;
+  --surface-muted: #f1f3f5;
+  --border: #e2e5e9;
+  --muted: #667085;
+  --primary: #1d4ed8;
+  --primary-foreground: #ffffff;
+}
+
+.dark {
+  --background: #0b0f14;
+  --foreground: #e6e9ee;
+  --surface: #141a21;
+  --surface-muted: #1b222b;
+  --border: #262f3a;
+  --muted: #8b96a5;
+  --primary: #3b82f6;
+  --primary-foreground: #ffffff;
+}
+
+* {
+  border-color: var(--border);
+}
+
+body {
+  color: var(--foreground);
+  background: var(--background);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 9999px;
+  }
+}

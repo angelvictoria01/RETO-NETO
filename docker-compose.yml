@@ -1,0 +1,111 @@
+name: vsafe-monitor-cloud
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: vsafe-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-vsafe_monitor}
+      POSTGRES_USER: ${POSTGRES_USER:-vsafe}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-vsafe_dev_password}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-vsafe} -d ${POSTGRES_DB:-vsafe_monitor}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  emqx:
+    image: emqx/emqx:5.8.0
+    container_name: vsafe-emqx
+    restart: unless-stopped
+    environment:
+      EMQX_NAME: vsafe-emqx
+      EMQX_ALLOW_ANONYMOUS: "true"
+    ports:
+      - "${MQTT_PORT:-1883}:1883"
+      - "${EMQX_DASHBOARD_PORT:-18083}:18083"
+    healthcheck:
+      test: ["CMD", "/opt/emqx/bin/emqx", "ctl", "status"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 20s
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/src/VsafeMonitor.Api/Dockerfile
+    container_name: vsafe-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      emqx:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+      ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-vsafe_monitor};Username=${POSTGRES_USER:-vsafe};Password=${POSTGRES_PASSWORD:-vsafe_dev_password}"
+      Jwt__Issuer: vsafe-monitor-cloud
+      Jwt__Audience: vsafe-monitor-cloud
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:-CHANGE_ME_DEMO_SIGNING_KEY_AT_LEAST_32_CHARS_LONG}
+      Jwt__ExpiryMinutes: "480"
+      Mqtt__Host: emqx
+      Mqtt__Port: "1883"
+      Mqtt__ClientId: vsafe-monitor-api
+      Mqtt__TopicPrefix: vsafe/v1
+      Mqtt__OfflineThresholdSeconds: "90"
+      Cors__AllowedOrigins__0: ${FRONTEND_ORIGIN:-http://localhost:3000}
+    ports:
+      - "${API_PORT:-5080}:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 20s
+
+  simulator:
+    build:
+      context: .
+      dockerfile: simulator/VsafeMonitor.Simulator/Dockerfile
+    container_name: vsafe-simulator
+    restart: unless-stopped
+    depends_on:
+      emqx:
+        condition: service_healthy
+    environment:
+      Simulator__MqttHost: emqx
+      Simulator__MqttPort: "1883"
+      Simulator__TopicPrefix: vsafe/v1
+      Simulator__DeviceCount: "${SIMULATOR_DEVICE_COUNT:-30}"
+      Simulator__SqlitePath: /app/simulator-data/simulator.db
+      Simulator__TelemetryIntervalSeconds: "15"
+      Simulator__FaultInjectionIntervalSeconds: "${SIMULATOR_FAULT_INTERVAL_SECONDS:-60}"
+      Simulator__FaultAutoRecoverSeconds: "${SIMULATOR_FAULT_RECOVER_SECONDS:-45}"
+      Simulator__FaultInjectionProbability: "${SIMULATOR_FAULT_PROBABILITY:-0.6}"
+    volumes:
+      - simulator_data:/app/simulator-data
+
+  web:
+    build:
+      context: ./frontend/vsafe-monitor-web
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:5080}
+        NEXT_PUBLIC_HUB_URL: ${NEXT_PUBLIC_HUB_URL:-http://localhost:5080/hubs/monitor}
+    container_name: vsafe-web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+
+volumes:
+  postgres_data:
+  simulator_data:
